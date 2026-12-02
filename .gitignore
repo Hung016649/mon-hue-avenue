@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Biến môi trường chứa khóa bí mật: KHÔNG commit
+.env
+.env.*
+!.env.example
+
+.vercel
+npm-debug.log*
