@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { getTripById } from "@/lib/admin-trips";
 import { getTripOrder } from "@/lib/admin-orders";
 import { requireAdmin } from "@/lib/auth";
+import { findActiveOrderByPhone, UNIQUE_VIOLATION } from "@/lib/orders";
 import { ORDER_STATUSES, type OrderStatus } from "@/lib/order-labels";
 import { parseOrderInput, type OrderFormErrors, type OrderInput } from "@/lib/order-input";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -17,6 +18,8 @@ export type AdminOrderFormState = OrderFormErrors & { fieldErrors?: OrderFormErr
 const CLOSED_MESSAGE = "Chuyến đã đóng, cần mở lại chuyến trước khi sửa đơn.";
 const GENERIC_ERROR = "Có lỗi xảy ra, bạn thử lại nhé.";
 const MAX_MONEY = 100_000_000;
+// Hai người cùng lưu cùng lúc: kiểm tra trước đã qua nhưng chỉ mục duy nhất của database chặn lại
+const DUPLICATE_PHONE_RACE = "Vừa có đơn khác dùng SĐT này trong chuyến này nên không lưu được. Hãy tải lại trang để xem.";
 
 /** "100.000" hoặc "100000đ" -> 100000. Rỗng -> 0. Không hợp lệ -> null. */
 function parsePaid(raw: string): number | null {
@@ -55,6 +58,10 @@ export async function createManualOrder(tripId: string, _prev: AdminOrderFormSta
   const prices = await currentPrices(tripId, cart);
   if (!prices) return { error: "Có món không thuộc chuyến này, vui lòng tải lại trang." };
 
+  // Mỗi SĐT chỉ có một đơn (chưa hủy) trong một chuyến: admin được biết mã đơn đang giữ SĐT này
+  const existing = await findActiveOrderByPhone(tripId, phone as string);
+  if (existing) return { fieldErrors: { phone: `SĐT này đã có đơn ${existing.code} trong chuyến này. Hãy mở đơn đó để sửa thay vì thêm đơn mới.` } };
+
   const supabase = createAdminClient();
   // Đơn thủ công (khách đặt qua Zalo/điện thoại): nguồn "manual", mã đơn và token do database tự sinh
   const { data: order, error } = await supabase
@@ -62,6 +69,7 @@ export async function createManualOrder(tripId: string, _prev: AdminOrderFormSta
     .insert({ trip_id: tripId, customer_name: name, phone, room, note, source: "manual" })
     .select("id")
     .single();
+  if (error?.code === UNIQUE_VIOLATION) return { fieldErrors: { phone: DUPLICATE_PHONE_RACE } };
   if (error || !order) return { error: GENERIC_ERROR };
 
   const { error: linesError } = await supabase.from("order_items").insert(
@@ -100,6 +108,14 @@ export async function updateOrderAsAdmin(
   const prices = await currentPrices(tripId, cart);
   if (!prices) return { error: "Có món không thuộc chuyến này, vui lòng tải lại trang." };
 
+  // Đơn không hủy mà đổi sang SĐT đã có đơn khác (hoặc khôi phục đơn đã hủy khi SĐT đã có đơn khác) thì từ chối
+  if (status !== "cancelled") {
+    const other = await findActiveOrderByPhone(tripId, phone as string, orderId);
+    if (other) {
+      return { fieldErrors: { phone: `Chuyến này đã có đơn ${other.code} dùng SĐT này nên không lưu được. Hãy sửa hoặc hủy đơn ${other.code} trước.` } };
+    }
+  }
+
   // Hàm SQL làm trọn vẹn trong một giao dịch. Món cũ giữ giá lúc đặt, món mới lấy giá hiện tại.
   const { data, error } = await createAdminClient().rpc("update_order_by_admin", {
     p_order_id: orderId,
@@ -111,6 +127,7 @@ export async function updateOrderAsAdmin(
     p_amount_paid: paid,
     p_lines: cart.map((c) => ({ item_id: c.itemId, quantity: c.quantity, unit_price: prices.get(c.itemId)! })),
   });
+  if (error?.code === UNIQUE_VIOLATION) return { fieldErrors: { phone: DUPLICATE_PHONE_RACE } };
   if (error) return { error: GENERIC_ERROR };
   if (data === "trip_closed") return { error: CLOSED_MESSAGE };
   if (data !== "ok") return { error: "Không tìm thấy đơn." };

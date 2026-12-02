@@ -5,6 +5,7 @@
 
 import { redirect } from "next/navigation";
 import { parseOrderInput, type OrderFormErrors } from "@/lib/order-input";
+import { customerDuplicatePhoneMessage, findActiveOrderByPhone, UNIQUE_VIOLATION } from "@/lib/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getTripBySlug, isTripOrderable } from "@/lib/trips";
 
@@ -38,12 +39,19 @@ export async function placeOrder(_prev: PlaceOrderState, formData: FormData): Pr
   }
   const priceById = new Map(items.map((i) => [i.id as string, i.price as number]));
 
-  // 4) Tạo đơn (mã đơn và token do database tự sinh)
+  // 4) Mỗi SĐT chỉ có một đơn (chưa hủy) trong một chuyến
+  if (await findActiveOrderByPhone(trip.id, phone as string)) {
+    return { fieldErrors: { phone: await customerDuplicatePhoneMessage() } };
+  }
+
+  // 5) Tạo đơn (mã đơn và token do database tự sinh)
   const { data: order, error: orderError } = await supabase
     .from("orders")
     .insert({ trip_id: trip.id, customer_name: name, phone, room, note, source: "web" })
     .select("id, token")
     .single();
+  // Lỗi 23505 = hai người đặt cùng lúc cùng SĐT, chỉ mục duy nhất của database đã chặn đơn thứ hai
+  if (orderError?.code === UNIQUE_VIOLATION) return { fieldErrors: { phone: await customerDuplicatePhoneMessage() } };
   if (orderError || !order) return { error: "Có lỗi khi đặt hàng, bạn thử lại giúp mình nhé." };
 
   const { error: linesError } = await supabase.from("order_items").insert(

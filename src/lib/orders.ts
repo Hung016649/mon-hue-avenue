@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getShopSettings } from "@/lib/shop";
 import { isTripOrderable } from "@/lib/trips";
 import { paymentStatus, type OrderStatus, type PaymentStatus } from "@/lib/order-labels";
 import type { TripStatus } from "@/lib/types";
@@ -90,4 +91,49 @@ export function normalizeOrderCode(raw: string): string | null {
   const m = raw.trim().toUpperCase().replace(/\s+/g, "").match(/^(?:HUE-?)?(\d{1,})$/);
   if (!m) return null;
   return "HUE-" + m[1].padStart(4, "0");
+}
+
+// ---------- Quy tắc: một SĐT chỉ có một đơn (đang hiệu lực) trong một chuyến ----------
+// Đơn đã hủy không tính. Database cũng có chỉ mục duy nhất làm chốt chặn cuối (0004_one_order_per_phone.sql);
+// kiểm tra trước ở đây để báo lỗi dễ hiểu, còn lỗi từ database (mã 23505) là trường hợp hai người đặt cùng lúc.
+
+/** Mã lỗi "vi phạm ràng buộc duy nhất" của Postgres */
+export const UNIQUE_VIOLATION = "23505";
+
+/** Đơn đang hiệu lực (chưa hủy) của một SĐT trong chuyến, hoặc null. `excludeOrderId` để bỏ qua chính đơn đang sửa. */
+export async function findActiveOrderByPhone(
+  tripId: string,
+  phone: string,
+  excludeOrderId?: string,
+): Promise<{ id: string; code: string } | null> {
+  let query = createAdminClient()
+    .from("orders")
+    .select("id, code")
+    .eq("trip_id", tripId)
+    .eq("phone", phone)
+    .neq("status", "cancelled")
+    .limit(1);
+  if (excludeOrderId) query = query.neq("id", excludeOrderId);
+  const { data, error } = await query;
+  if (error) throw new Error("Không kiểm tra được đơn trùng SĐT: " + error.message);
+  return data && data.length > 0 ? (data[0] as { id: string; code: string }) : null;
+}
+
+/**
+ * Lời nhắn cho KHÁCH khi SĐT đã có đơn trong chuyến. Cố ý KHÔNG nói mã đơn của đơn cũ:
+ * nếu nói, ai biết SĐT của người khác cũng lấy được mã rồi tra cứu ra tên và số phòng của họ.
+ */
+export async function customerDuplicatePhoneMessage(): Promise<string> {
+  let contact = "shop";
+  try {
+    const shop = await getShopSettings();
+    contact = shop.contact_name || shop.shop_name;
+  } catch {
+    /* dùng chữ "shop" */
+  }
+  return (
+    "Số điện thoại này đã có đơn trong chuyến này (mỗi số điện thoại chỉ đặt một đơn mỗi chuyến). " +
+    "Để xem hoặc sửa đơn, quay lại trang đặt hàng và bấm “Đã đặt rồi? Xem hoặc sửa đơn” (cần số điện thoại và mã đơn). " +
+    `Mất mã đơn thì vui lòng liên hệ ${contact}.`
+  );
 }

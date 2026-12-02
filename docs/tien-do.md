@@ -1,6 +1,6 @@
 # Tiến độ dự án Món Huế Avenue
 
-_Cập nhật lần cuối: 02/12/2026. Mỗi khi xong một bước hoặc có thay đổi lớn, cập nhật file này (và nhắc ghi quyết định mới vào `docs/dac-ta.md`)._
+_Cập nhật lần cuối: 02/12/2026 (thêm xóa chuyến). Mỗi khi xong một bước hoặc có thay đổi lớn, cập nhật file này (và nhắc ghi quyết định mới vào `docs/dac-ta.md`)._
 
 ## Tóm tắt
 
@@ -21,11 +21,12 @@ _Cập nhật lần cuối: 02/12/2026. Mỗi khi xong một bước hoặc có 
 | 9 | Đóng chuyến, mở lại chuyến, chi phí, lãi lỗ | Xong |
 | 10 | Sao chép chuyến | Xong |
 
-**Làm thêm ngoài danh sách bước:** trang 404 và lỗi bằng tiếng Việt, đầu trang cố định có nút Quay lại và bấm về trang chủ, giỏ hàng không mất khi bấm Back, biểu tượng tab (favicon).
+**Làm thêm ngoài danh sách bước:** mỗi SĐT chỉ đặt 1 đơn mỗi chuyến, xóa chuyến (dọn chuyến rác, có xác nhận gõ tên khi chuyến có đơn), trang 404 và lỗi bằng tiếng Việt, đầu trang cố định có nút Quay lại và bấm về trang chủ, giỏ hàng không mất khi bấm Back, biểu tượng tab (favicon).
 
 ## Đã chạy trên Supabase dev
 
 - `supabase/migrations/0001_schema.sql`, `0002_update_order.sql`, `0003_update_order_admin.sql`.
+- **Chờ chạy:** `0004_one_order_per_phone.sql` (mỗi SĐT chỉ 1 đơn đang hiệu lực trong 1 chuyến). Code đã sẵn sàng; chạy xong file này thì quy tắc mới được chặn tuyệt đối cả khi hai người đặt cùng lúc.
 - `supabase/seed.sql` (dữ liệu giả lấy từ bản thiết kế PDF).
 - Đã tạo tài khoản admin và thêm vào bảng `admins`; đã tắt đăng ký công khai.
 
@@ -59,7 +60,7 @@ _Cập nhật lần cuối: 02/12/2026. Mỗi khi xong một bước hoặc có 
 ## Tình trạng git
 
 - Commit đầu tiên: `76d47f1` "Dựng web đặt hàng theo chuyến Món Huế Avenue (MVP)".
-- Sau commit đó đã có thay đổi **chưa commit**: đầu trang cố định và nút Quay lại, bước lịch sử cho giỏ hàng, `icon.svg`, `docs/tien-do.md`, ghi chú trong `CLAUDE.md`.
+- Sau commit đó đã có thay đổi **chưa commit**: đầu trang cố định và nút Quay lại, bước lịch sử cho giỏ hàng, `icon.svg`, xóa chuyến, sửa lỗi xóa nhầm ảnh dùng chung, `docs/tien-do.md`, ghi chú trong `CLAUDE.md`.
 - Repo **chưa có remote** (chưa push lên GitHub).
 
 ## Cách chạy và kiểm tra

@@ -44,6 +44,7 @@ Giá trị đầu tiên là vợ bán được nhiều hơn và đỡ mệt hơn
 - Thanh toán: chưa trả / đã cọc / đã trả đủ.
 - Đóng chuyến, nhập chi phí, xem doanh thu, chi phí, lãi lỗ (tổng và từng món).
 - Sao chép chuyến cũ.
+- Xóa chuyến (dọn chuyến rác, có xác nhận; xem mục 6).
 - Chuyến đã đóng: lịch sử, khóa chỉnh sửa (có nút mở lại).
 - Cấu hình shop: tên shop, tên liên hệ, SĐT, link Zalo, thông tin thanh toán (ảnh QR, ngân hàng, số tài khoản, tên chủ tài khoản).
 
@@ -71,6 +72,7 @@ Giá trị đầu tiên là vợ bán được nhiều hơn và đỡ mệt hơn
 - Mỗi đơn có một token ngẫu nhiên, dài từ 12 ký tự trở lên (ví dụ `/don/a8f3k2x9q1mz`). Không dùng id tăng dần. Token là lớp bảo vệ chính của trang đơn.
 - Trang đơn hiển thị **đầy đủ** SĐT và số phòng, không che. (Bản thiết kế màn khách 4 và 5 đang che mẫu `09xx xxx 123`, `A1xxx`; quyết định 01/12/2026 thay thế, code theo quy tắc này.)
 - **Mã đơn** (ví dụ `HUE-0142`) là mã ngắn cho khách dễ nhớ, khác với token của link riêng. Đánh số liên tục toàn hệ thống, 4 chữ số, tự dài ra khi quá 9999. Tra cứu phải nhập đủ cả SĐT và mã đơn.
+- **Một SĐT chỉ đặt một đơn trong một chuyến.** Chỉ tính đơn chưa hủy: khách hủy rồi vẫn đặt lại được; cùng SĐT ở chuyến khác thì được. Kiểm tra ở server (báo lỗi dễ hiểu) và có chỉ mục duy nhất ở database làm chốt chặn cuối (cả khi hai người đặt cùng lúc). Khách đặt trùng được hướng dẫn dùng "Xem hoặc sửa đơn" và liên hệ shop nếu mất mã đơn; lời nhắn **không nói mã của đơn cũ** (tránh lộ thông tin). Admin thêm đơn thủ công hoặc đổi SĐT trùng thì được báo mã đơn đang giữ SĐT; admin cũng không khôi phục được đơn đã hủy khi SĐT đó đã có đơn khác.
 - Bản đầu **không** giới hạn số lần tra cứu sai và không có chống bot (quyết định của chủ dự án; xem mục 5).
   **Khách sửa/hủy đơn**
 
@@ -130,6 +132,7 @@ Giá trị đầu tiên là vợ bán được nhiều hơn và đỡ mệt hơn
   **Dữ liệu**
 
 - Giữ toàn bộ chuyến, đơn, khách cũ. Trang chính chỉ hiện chuyến đang mở và vài chuyến gần nhất; chuyến cũ nằm ở mục Lịch sử.
+- **Ngoại lệ: xóa chuyến** (để dọn chuyến thử/chuyến rác, không khôi phục được). Nút ở cuối tab Lãi lỗ. Xóa chuyến xóa luôn đơn, món, chi phí và ảnh món của chuyến. Chuyến có đơn phải gõ đúng tên chuyến để xác nhận (kiểm tra ở server). Chuyến đã đóng mà có đơn hoặc chi phí thì phải mở lại trước khi xóa; chuyến đóng nhưng trống xóa được ngay. Đây là cách duy nhất để bỏ dữ liệu, nên dùng cẩn thận với chuyến đã có khách thật.
   **Đường dẫn**
 
 - Trang đặt hàng của chuyến: `/chuyen/<slug>`; slug có đuôi ngẫu nhiên ngắn (ví dụ `hue-thang-12-k3x9`).
@@ -246,6 +249,12 @@ Không chặn việc code. Chỉ hosting chặn việc nhận đơn thật.
 | 02/12/2026 | Chỉ đóng được chuyến đang mở (không đóng chuyến nháp). Khi đóng, nếu còn đơn chưa giao hoặc chưa thu đủ thì hiện cảnh báo nhưng vẫn cho đóng. Mở lại chuyến đưa chuyến về `open`; "đã chốt" vẫn suy ra từ hạn chốt. |
 | 02/12/2026 | Nút "Sao chép chuyến" có ở thẻ chuyến đã đóng (danh sách chuyến và lịch sử): mở form tạo chuyến với tên và ghi chú điền sẵn, chọn sẵn sao chép menu, các ngày để trống để điền ngày mới. |
 | 02/12/2026 | Link khách sai (đơn, chuyến, xác nhận) hiện trang "Không tìm thấy trang này" bằng tiếng Việt, có nút Tra cứu đơn và dòng liên hệ lấy từ `shop_settings`. |
+| 02/12/2026 | Thêm chức năng **xóa chuyến** để dọn chuyến rác (ngoại lệ của quy tắc giữ toàn bộ dữ liệu): xóa kèm đơn, món, chi phí, ảnh; chuyến có đơn phải gõ đúng tên chuyến để xác nhận; chuyến đã đóng có đơn hoặc chi phí phải mở lại trước; chuyến đóng trống xóa được ngay. |
+| 02/12/2026 | Ảnh món dùng chung giữa các chuyến được sao chép (Sao chép chuyến chép link ảnh): file ảnh chỉ bị xóa khỏi Storage khi không còn món nào dùng. |
+| 02/12/2026 | Giao diện: đầu trang dính ở trên cùng, bấm vào tên shop về trang chủ (khách `/`, quản lý `/quan-ly`), có nút Quay lại; màn giỏ hàng có bước lịch sử riêng để Back chỉ về menu, giỏ không mất. |
+| 02/12/2026 | Thanh toán giữ nguyên bản đầu (thu sau khi nhận hàng, khách chuyển khoản hoặc tiền mặt, admin tự đánh dấu đã trả); phần cải tiến thanh toán (QR động, đối soát tự động...) để làm sau, theo mục 5. |
+| 02/12/2026 | Mỗi SĐT chỉ có một đơn (chưa hủy) trong một chuyến; đơn đã hủy không tính, khác chuyến thì được. Có chỉ mục duy nhất một phần ở database (`0004_one_order_per_phone.sql`) làm chốt chặn cuối. |
+| 02/12/2026 | Lời nhắn cho khách khi đặt trùng SĐT không nói mã đơn cũ (tránh lộ thông tin); lời nhắn cho admin có mã đơn. Admin không khôi phục được đơn đã hủy khi SĐT đã có đơn khác, nhưng vẫn hủy đơn bình thường. |
 
 ## 12. Giao diện phía khách (đã duyệt)
 
