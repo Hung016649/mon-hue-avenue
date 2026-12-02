@@ -3,7 +3,7 @@
 // useState giữ dữ liệu đang thay đổi (giỏ hàng); khi đổi, React tự vẽ lại phần giao diện liên quan.
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { ShopHeader } from "@/components/shop-header";
 import { formatDay, formatDeadline, formatTimeLeft, formatVnd } from "@/lib/format";
 import { updateOrder } from "@/app/don/[token]/sua/actions";
@@ -35,12 +35,30 @@ type Props = {
 };
 
 const MAX_QUANTITY = 99;
+const CART_HASH = "#gio-hang";
 const initialState: PlaceOrderState = {};
 
 export function OrderForm({ shopName, trip, items, edit }: Props) {
   // Giỏ hàng: { idMón: số lượng }, chỉ giữ món có số lượng > 0
   const [cart, setCart] = useState<Record<string, number>>(edit?.initialCart ?? {});
   const [view, setView] = useState<"menu" | "cart">("menu");
+
+  // Màn giỏ hàng có "một bước lịch sử" riêng (đường dẫn thêm #gio-hang). Nhờ vậy nút Back (trên thanh đầu trang hoặc
+  // nút Back của điện thoại) chỉ đưa bạn từ giỏ hàng về menu, giỏ vẫn còn, thay vì rời hẳn trang và mất giỏ.
+  useEffect(() => {
+    const onPopState = () => setView(window.location.hash === CART_HASH ? "cart" : "menu");
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+  function openCart() {
+    window.history.pushState(null, "", CART_HASH);
+    setView("cart");
+  }
+  function closeCart() {
+    // Đang ở bước #gio-hang thì lùi một bước lịch sử (popstate sẽ đưa về menu); không thì đổi thẳng
+    if (window.location.hash === CART_HASH) window.history.back();
+    else setView("menu");
+  }
   const [form, setForm] = useState({
     name: edit?.initialForm.name ?? "",
     phone: "",
@@ -77,7 +95,7 @@ export function OrderForm({ shopName, trip, items, edit }: Props) {
         <div className="px-4">
           <button
             type="button"
-            onClick={() => setView("menu")}
+            onClick={closeCart}
             className="mb-3 inline-flex min-h-[44px] items-center font-medium text-primary"
           >
             ← Quay lại menu
@@ -282,7 +300,7 @@ export function OrderForm({ shopName, trip, items, edit }: Props) {
         <div className="fixed bottom-0 left-1/2 w-full max-w-[480px] -translate-x-1/2 border-t border-line bg-white p-3">
           <button
             type="button"
-            onClick={() => setView("cart")}
+            onClick={openCart}
             className="flex min-h-[52px] w-full items-center justify-between rounded-2xl bg-primary px-4 text-white"
           >
             <span className="text-sm">{totalQty} món trong giỏ</span>

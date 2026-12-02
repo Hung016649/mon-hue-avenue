@@ -49,6 +49,10 @@ Web app đặt hàng theo chuyến cho shop đồ Huế xách tay về Sài Gòn
 - Dùng project Supabase riêng cho dev và prod; không dùng dữ liệu khách thật ở dev.
 - Không commit file `.env`, khóa API hay mật khẩu. Cung cấp file `.env.example` liệt kê tên biến, không chứa giá trị thật.
 
+## Tiến độ
+
+`docs/tien-do.md` ghi đã làm đến bước nào, việc tiếp theo và tình trạng git. **Cập nhật file đó mỗi khi xong một bước hoặc có thay đổi lớn.**
+
 ## Thứ tự làm (theo mục 9 đặc tả)
 
 Khung Next.js + Supabase → SQL tạo bảng + RLS + dữ liệu mẫu → trang đặt hàng → trang đơn → đăng nhập admin → quản lý chuyến/menu → bảng tổng hợp (cần mua, giao) → thanh toán → đóng chuyến và lãi lỗ → sao chép chuyến.
@@ -73,6 +77,8 @@ Cập nhật file này mỗi khi có thay đổi đáng kể.
 - Lãi lỗ, chi phí, đóng/mở lại chuyến (bước 8-9): `/quan-ly/chuyen/[id]/lai-lo` (tổng quan, danh sách chi phí, lãi từng món theo vốn dự kiến, khung `TripStatusBox`), `/lai-lo/chi-phi/moi` và `/chi-phi/[expenseId]/sua`. Server Action ở `lai-lo/actions.ts`: `createExpense`/`updateExpense`/`deleteExpense` (khóa khi chuyến đóng), `closeTrip` (chỉ từ `open`), `reopenTrip` (chỉ từ `closed`, về `open`). Nhãn loại chi phí ở `src/lib/expense-labels.ts`.
 - Sao chép chuyến (bước 10): nút ở thẻ chuyến đã đóng (`trip-card.tsx`) mở `/quan-ly/chuyen/moi?sao-chep=<id>`: form điền sẵn tên, ghi chú, chọn sẵn "sao chép menu"; ngày để trống. Tạo chuyến vẫn qua `createTrip` (`copy_from`).
 - 404 và lỗi tiếng Việt: `src/app/not-found.tsx`, `src/app/quan-ly/not-found.tsx`, `error.tsx`, `global-error.tsx`. Các trang khách (`/don/[token]`, `/don/[token]/sua`, `/dat-xong/[token]`, `/chuyen/[slug]`) khi link sai thì render thẳng `NotFoundContent` (không gọi `notFound()`), vì `notFound()` trong trang chỉ dựng nội dung phía trình duyệt, HTML từ server trống; đổi lại link sai trả HTTP 200. Trang admin vẫn dùng `notFound()`.
+- Đầu trang: `src/components/shop-header.tsx` là Client Component, thanh DÍNH ở trên cùng (`sticky top-0`), bấm tên shop về trang chủ (khách `/`, khu quản lý `/quan-ly`, suy ra từ `usePathname`), có nút Quay lại (`history.back()`, nếu URL không đổi sau 300ms thì về trang chủ). Màn giỏ hàng trong `order-form.tsx` có một bước lịch sử riêng (`#gio-hang`) để Back chỉ về menu, giỏ không mất. Các trang vẫn còn link nhỏ "← ..." riêng, có thể gỡ bớt.
+- Thử giao diện bằng trình duyệt thật: Edge có sẵn ở `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`; dùng `playwright-core` (cài ở thư mục tạm, không đưa vào dự án) với `chromium.launch({ executablePath, headless: true })`.
 - Khi cần thử bản production: `npx next build` rồi `npx next start -p 3111`; tắt bằng cách tìm PID đang nghe cổng 3111 (`Get-NetTCPConnection -LocalPort 3111`), vì `pkill` trên Windows không chắc tắt được.
 - Lưu ý khi test: chạy `next build` trong lúc `npm run dev` đang mở có thể làm dev server giữ bản cũ của vài file; nếu giao diện lạ thì tắt và chạy lại `npm run dev`.
 - Database: `supabase/migrations/0001_schema.sql` (bảng, RLS, mã đơn), `supabase/seed.sql` (dữ liệu giả), hướng dẫn chạy ở `supabase/README.md`. Dán thủ công vào SQL Editor của Supabase.
