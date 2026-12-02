@@ -52,3 +52,18 @@ export async function deleteImageByUrl(url: string | null): Promise<void> {
     /* bỏ qua */
   }
 }
+
+/**
+ * Xóa file ảnh CHỈ KHI không còn món nào (hoặc cấu hình shop) dùng đúng link đó.
+ * Cần vì "Sao chép chuyến" chép luôn link ảnh, nên nhiều món ở nhiều chuyến có thể dùng chung một file;
+ * xóa mù quáng sẽ làm mất ảnh của chuyến khác. Không chắc chắn (lỗi truy vấn) thì giữ lại.
+ */
+export async function deleteImageIfUnused(url: string | null): Promise<void> {
+  if (!url) return;
+  const supabase = createAdminClient();
+  const items = await supabase.from("items").select("id", { count: "exact", head: true }).eq("image_url", url);
+  if (items.error || (items.count ?? 0) > 0) return;
+  const shop = await supabase.from("shop_settings").select("id", { count: "exact", head: true }).eq("payment_qr_url", url);
+  if (shop.error || (shop.count ?? 0) > 0) return;
+  await deleteImageByUrl(url);
+}

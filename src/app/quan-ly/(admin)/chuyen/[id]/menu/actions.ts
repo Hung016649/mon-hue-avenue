@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { getTripById, getTripItem } from "@/lib/admin-trips";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { deleteImageByUrl, saveImage } from "@/lib/upload";
+import { deleteImageByUrl, deleteImageIfUnused, saveImage } from "@/lib/upload";
 
 export type ItemFormState = {
   error?: string;
@@ -149,7 +149,8 @@ export async function updateItem(
     if (imageUrl !== item.image_url) await deleteImageByUrl(imageUrl);
     return { error: "Có lỗi khi lưu món, bạn thử lại nhé." };
   }
-  if (imageUrl !== item.image_url) await deleteImageByUrl(item.image_url); // dọn ảnh cũ
+  // Dọn ảnh cũ, nhưng chỉ khi không còn món nào khác (ví dụ ở chuyến được sao chép) dùng chung file đó
+  if (imageUrl !== item.image_url) await deleteImageIfUnused(item.image_url);
 
   redirect(`/quan-ly/chuyen/${tripId}/menu`);
 }

@@ -4,10 +4,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getTripById } from "@/lib/admin-trips";
+import { getTripById, getTripCounts } from "@/lib/admin-trips";
 import { requireAdmin } from "@/lib/auth";
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/expense-labels";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { deleteImageIfUnused } from "@/lib/upload";
 
 export type ExpenseFormState = {
   error?: string;
@@ -129,4 +130,41 @@ export async function reopenTrip(tripId: string): Promise<{ error?: string }> {
 
   revalidatePath("/quan-ly", "layout");
   return {};
+}
+
+/**
+ * XÓA chuyến (không khôi phục được), dùng để dọn chuyến rác. Xóa luôn đơn, món, chi phí và ảnh món của chuyến.
+ * - Chuyến đã đóng mà có đơn hoặc chi phí là lịch sử: phải mở lại chuyến trước.
+ * - Chuyến có đơn: phải gõ đúng tên chuyến để xác nhận (kiểm tra ở server, không chỉ ở giao diện).
+ */
+export async function deleteTrip(tripId: string, confirmName: string): Promise<{ error?: string }> {
+  await requireAdmin();
+  const trip = await getTripById(tripId);
+  if (!trip) return { error: "Không tìm thấy chuyến." };
+
+  const counts = await getTripCounts(tripId);
+  if (trip.status === "closed" && (counts.orders > 0 || counts.expenses > 0)) {
+    return { error: "Chuyến đã đóng có đơn hoặc chi phí. Cần mở lại chuyến trước khi xóa." };
+  }
+  if (counts.orders > 0 && confirmName.trim() !== trip.name.trim()) {
+    return { error: "Tên chuyến gõ chưa đúng nên chưa xóa." };
+  }
+
+  const supabase = createAdminClient();
+  // Nhớ các ảnh của món để dọn sau khi xóa xong
+  const { data: items } = await supabase.from("items").select("image_url").eq("trip_id", tripId);
+  const imageUrls = [...new Set((items ?? []).map((i) => i.image_url as string | null).filter((u): u is string => Boolean(u)))];
+
+  // Xóa đơn trước (món trong đơn đi theo), rồi mới xóa chuyến (món và chi phí đi theo):
+  // khóa ngoại từ đơn tới chuyến là RESTRICT nên không thể xóa chuyến khi còn đơn.
+  const deletedOrders = await supabase.from("orders").delete().eq("trip_id", tripId);
+  if (deletedOrders.error) return { error: GENERIC_ERROR };
+  const deletedTrip = await supabase.from("trips").delete().eq("id", tripId);
+  if (deletedTrip.error) return { error: "Chưa xóa hết được (có thể vừa có đơn mới). Bạn thử lại nhé." };
+
+  // Ảnh có thể đang được món của chuyến khác dùng chung (do Sao chép chuyến), nên chỉ xóa file khi không còn ai dùng
+  for (const url of imageUrls) await deleteImageIfUnused(url);
+
+  revalidatePath("/quan-ly", "layout");
+  redirect("/quan-ly");
 }

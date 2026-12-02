@@ -4,11 +4,12 @@ import { ShopHeader } from "@/components/shop-header";
 import { TripHeader } from "@/components/trip-header";
 import { TripNav } from "@/components/trip-nav";
 import { getTripOrders } from "@/lib/admin-orders";
-import { getTripById, getTripExpenses, getTripItems } from "@/lib/admin-trips";
+import { getTripById, getTripCounts, getTripExpenses, getTripItems } from "@/lib/admin-trips";
 import { requireAdmin } from "@/lib/auth";
 import { EXPENSE_CATEGORY_TEXT } from "@/lib/expense-labels";
 import { formatPercent, formatVnd } from "@/lib/format";
 import { getShopSettings } from "@/lib/shop";
+import { DeleteTripSection } from "./delete-trip-section";
 import { TripStatusBox } from "./trip-status-box";
 
 // Màn admin 10: chi phí, lãi lỗ, đóng chuyến
@@ -18,11 +19,12 @@ export default async function ProfitPage({ params }: { params: Promise<{ id: str
   const trip = await getTripById(id);
   if (!trip) notFound();
 
-  const [shop, items, orders, expenses] = await Promise.all([
+  const [shop, items, orders, expenses, counts] = await Promise.all([
     getShopSettings(),
     getTripItems(trip.id),
     getTripOrders(trip.id),
     getTripExpenses(trip.id),
+    getTripCounts(trip.id),
   ]);
   const closed = trip.status === "closed";
   const active = orders.filter((o) => o.status !== "cancelled"); // đơn hủy không tính doanh thu
@@ -179,6 +181,15 @@ export default async function ProfitPage({ params }: { params: Promise<{ id: str
         {trip.status !== "draft" && (
           <TripStatusBox tripId={trip.id} status={closed ? "closed" : "open"} undelivered={undelivered} unpaid={unpaid} />
         )}
+
+        <DeleteTripSection
+          tripId={trip.id}
+          tripName={trip.name}
+          status={trip.status}
+          orders={counts.orders}
+          items={counts.items}
+          expenses={counts.expenses}
+        />
       </div>
       <TripNav tripId={trip.id} active="profit" />
     </main>

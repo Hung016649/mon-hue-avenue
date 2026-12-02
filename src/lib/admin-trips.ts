@@ -118,3 +118,15 @@ export async function getTripExpense(tripId: string, expenseId: string): Promise
   if (error) throw new Error("Không đọc được chi phí: " + error.message);
   return data as Expense | null;
 }
+
+/** Số đơn (kể cả đơn hủy), món và khoản chi phí của chuyến: để cảnh báo trước khi xóa chuyến */
+export async function getTripCounts(tripId: string): Promise<{ orders: number; items: number; expenses: number }> {
+  const supabase = createAdminClient();
+  const count = async (table: "orders" | "items" | "expenses") => {
+    const { count: n, error } = await supabase.from(table).select("id", { count: "exact", head: true }).eq("trip_id", tripId);
+    if (error) throw new Error("Không đếm được dữ liệu của chuyến: " + error.message);
+    return n ?? 0;
+  };
+  const [orders, items, expenses] = await Promise.all([count("orders"), count("items"), count("expenses")]);
+  return { orders, items, expenses };
+}
