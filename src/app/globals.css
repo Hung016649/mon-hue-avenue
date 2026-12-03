@@ -4,6 +4,8 @@
 @theme {
   --color-primary: #1f7a4d; /* xanh chính */
   --color-primary-soft: #eef6f0; /* nền xanh nhạt */
+  --color-primary-light: #2b9561; /* xanh sáng hơn, dùng cho dải chuyển sắc ở đầu trang */
+  --color-primary-dark: #17603c; /* xanh đậm hơn, dùng cho đầu trang khu quản lý */
   --color-line: #dde7e0; /* viền */
   --color-ink: #14231b; /* chữ */
   --color-ink-muted: #52625a; /* chữ phụ */
